@@ -2,7 +2,7 @@
 import { site } from '~/data/site'
 import { competitions } from '~/data/competitions'
 import { prepareCompetitions, competitionTimeLeft } from '~/utils/competitions'
-import { dashboardGridLayout, dashboardTaskPages, dashboardMemberPath, dashboardTaskState, dashboardTaskGroups, selectDashboardTasks, dashboardScoreboard, type DashboardData, type DashboardTask, type DashboardStatusIssue } from '~/utils/dashboard'
+import { dashboardGridLayout, dashboardTaskPages, dashboardMemberPath, dashboardTaskState, dashboardTaskGroups, selectDashboardTasks, dashboardScoreboard, type DashboardData, type DashboardTask, type DashboardStatusIssue, type DashboardGitcodeStatus } from '~/utils/dashboard'
 import { DASHBOARD_PREFERENCES_KEY, dashboardPreferences, readDashboardPreferences } from '../../../utils/dashboard-experience.mjs'
 import { dashboardCodeProfile } from '../../../utils/dashboard-members.mjs'
 
@@ -91,6 +91,16 @@ const overlayOpen = computed(() => Boolean(activeTask.value || showCompletion.va
 const completionScope = computed(() => `${selectedGroup.value === 'all' ? '全部组别' : selectedGroup.value}${search.value.trim() ? ' · 当前关键词筛选' : ''}`)
 const development = computed(() => data.value?.development || data.value?.github)
 const developmentEvents = computed(() => development.value?.events || [])
+const gitcodeStatuses: Record<DashboardGitcodeStatus, string> = {
+  pending: '等待同步', synced: '已同步', stale: '沿用上次数据', failed: '同步失败'
+}
+function gitcodeStatus(status: DashboardGitcodeStatus, reason?: string) {
+  const label = gitcodeStatuses[status]
+  if (reason === 'HTTP_429') return `${label} · 限流`
+  if (reason === 'HTTP_401' || reason === 'HTTP_403') return `${label} · 无访问权限`
+  if (reason === 'GITCODE_REQUEST_TIMEOUT') return `${label} · 接口超时`
+  return label
+}
 const updateInterrupted = computed(() => Boolean(data.value && (data.value.stale || message.value || currentTime.value - data.value.updatedAt > 90_000)))
 const formatTime = (value?: number | null) => value ? new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
@@ -464,13 +474,31 @@ onBeforeUnmount(() => {
       </div>
 
       <section v-if="development?.enabled" class="dashboard-panel dashboard-development" aria-label="研发动态">
-        <div class="dashboard-panel-heading"><h2>研发动态 <small class="dashboard-code-platform">GitCode</small></h2><div class="dashboard-development-controls"><span>{{ development.configurationError ? '仓库配置待检查' : development.syncing ? '分批同步中，当前为部分结果' : development.unavailable ? '部分数据暂不可用' : `更新于 ${formatTime(development.updatedAt)}` }}</span><button v-if="development.organization || development.sources?.length" type="button" class="dashboard-text-button" :aria-expanded="showSyncDetails" aria-controls="dashboard-sync-details" @click="showSyncDetails = !showSyncDetails">{{ showSyncDetails ? '收起同步详情 ↑' : '同步详情 ↓' }}</button></div></div>
+        <div class="dashboard-panel-heading"><h2>研发动态 <small class="dashboard-code-platform">GitCode</small></h2><div class="dashboard-development-controls"><span>{{ development.configurationError ? '仓库配置待检查' : development.cacheUnavailable ? '暂无法更新同步缓存' : development.syncing ? '分批同步中' : development.unavailable ? '部分数据更新失败' : `更新于 ${formatTime(development.updatedAt)}` }}</span><button v-if="development.organization || development.sources?.length" type="button" class="dashboard-text-button" :aria-expanded="showSyncDetails" aria-controls="dashboard-sync-details" @click="showSyncDetails = !showSyncDetails">{{ showSyncDetails ? '收起同步详情 ↑' : '同步详情 ↓' }}</button></div></div>
         <div v-if="showSyncDetails" id="dashboard-sync-details">
           <p v-if="development.organization" class="dashboard-code-scope"><a :href="development.organization.href" target="_blank" rel="noopener noreferrer">{{ development.organization.name }}</a><span>{{ development.organization.unavailable ? '组织列表更新中断' : development.organization.includedCount === 0 ? '当前可读取范围内没有纳入的代码仓库' : '组织代码仓库' }}</span><span v-if="development.organization.includedCount !== undefined">已同步 {{ development.sources?.filter(source => !source.pending && !source.unavailable).length || 0 }} / {{ development.organization.includedCount }}<template v-if="development.organization.excludedCount"> · 已排除 {{ development.organization.excludedCount }}</template></span><time v-if="development.organization.updatedAt">列表更新 {{ formatTime(development.organization.updatedAt) }}</time></p>
-          <ul v-if="development.sources?.length" class="dashboard-code-sources" aria-label="代码仓库同步状态" tabindex="0"><li v-for="source in development.sources" :key="source.key" :class="{ 'is-unavailable': source.unavailable || source.pending }"><a :href="source.href" target="_blank" rel="noopener noreferrer">{{ source.repo }}</a><small v-if="source.fork">Fork</small><span>{{ source.pending ? (source.unavailable ? '等待同步 · 部分失败' : '等待同步') : source.unavailable ? '更新中断' : '已同步' }}</span><time v-if="source.updatedAt" :datetime="new Date(source.updatedAt).toISOString()">{{ formatTime(source.updatedAt) }}</time></li></ul>
+          <ul v-if="development.sources?.length" class="dashboard-code-sources" aria-label="代码仓库同步状态" tabindex="0">
+            <li v-for="source in development.sources" :key="source.key">
+              <a :href="source.href" target="_blank" rel="noopener noreferrer">{{ source.repo }}</a><small v-if="source.fork">Fork</small>
+              <template v-if="source.contributionsStatus && source.eventsStatus">
+                <span :class="{ 'is-unavailable': source.contributionsStatus !== 'synced' }" :title="source.contributionsReason">
+                  贡献 {{ gitcodeStatus(source.contributionsStatus, source.contributionsReason) }}
+                  <time v-if="source.contributionsUpdatedAt" :datetime="new Date(source.contributionsUpdatedAt).toISOString()">{{ formatTime(source.contributionsUpdatedAt) }}</time>
+                </span>
+                <span :class="{ 'is-unavailable': source.eventsStatus !== 'synced' }" :title="source.eventsReason">
+                  动态 {{ gitcodeStatus(source.eventsStatus, source.eventsReason) }}
+                  <time v-if="source.eventsUpdatedAt" :datetime="new Date(source.eventsUpdatedAt).toISOString()">{{ formatTime(source.eventsUpdatedAt) }}</time>
+                </span>
+              </template>
+              <template v-else>
+                <span :class="{ 'is-unavailable': source.pending || source.unavailable }">{{ source.pending ? '等待同步' : source.unavailable ? '更新中断' : '已同步' }}</span>
+                <time v-if="source.updatedAt" :datetime="new Date(source.updatedAt).toISOString()">{{ formatTime(source.updatedAt) }}</time>
+              </template>
+            </li>
+          </ul>
         </div>
         <div class="dashboard-development-grid">
-          <DashboardAutoScroll label="代码贡献榜" :suspended="overlayOpen"><template #heading><h3>代码贡献榜 <small>{{ development.syncing ? '部分仓库 · 提交次数' : '提交次数' }}</small></h3></template><ol v-if="development.contributors.length" class="dashboard-code-ranks"><li v-for="person in development.contributors" :key="person.key || person.name"><DashboardCodeContributor :person="person" :profile="codeProfile(person)" /></li></ol><p v-else class="dashboard-empty">{{ development.syncing ? '正在同步贡献记录' : development.unavailable ? '暂时无法读取贡献记录' : '暂无贡献记录' }}</p></DashboardAutoScroll>
+          <DashboardAutoScroll label="代码贡献榜" :suspended="overlayOpen"><template #heading><h3>代码贡献榜 <small>提交次数<template v-if="development.contributionTotal !== undefined"> · 覆盖 {{ development.contributionCoverage }} / {{ development.contributionTotal }} 仓</template></small></h3></template><ol v-if="development.contributors.length" class="dashboard-code-ranks"><li v-for="person in development.contributors" :key="person.key || person.name"><DashboardCodeContributor :person="person" :profile="codeProfile(person)" /></li></ol><p v-else class="dashboard-empty">{{ development.syncing ? '正在同步贡献记录' : development.unavailable ? '暂时无法读取贡献记录' : '暂无贡献记录' }}</p></DashboardAutoScroll>
           <DashboardAutoScroll label="最近更新" :suspended="overlayOpen"><template #heading><h3>最近更新</h3></template><ul v-if="developmentEvents.length" class="dashboard-events"><li v-for="event in developmentEvents" :key="event.id"><time>{{ formatTime(event.at) }}</time><div class="dashboard-event-content"><DashboardCodeIdentity :profile="codeProfile({ name: event.actor, href: event.actorHref, login: event.actorLogin })" /><span>{{ event.action }}</span><a class="dashboard-event-repo" :href="event.href" target="_blank" rel="noopener noreferrer">{{ event.repo }} <span aria-hidden="true">↗</span></a></div></li></ul><p v-else class="dashboard-empty">{{ development.syncing ? '正在同步研发动态' : development.unavailable ? '暂时无法读取研发动态' : '暂无研发动态' }}</p></DashboardAutoScroll>
         </div>
       </section>

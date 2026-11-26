@@ -560,7 +560,8 @@ a.dashboard-person:focus-visible { outline: 2px solid var(--cyan); outline-offse
 .dashboard-code-sources li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; max-width: 100%; }
 .dashboard-code-sources a { color: var(--ink-soft); overflow-wrap: anywhere; }
 .dashboard-code-sources li > span { color: var(--green); }
-.dashboard-code-sources .is-unavailable > span { color: var(--gold); }
+.dashboard-code-sources li > .is-unavailable { color: var(--gold); }
+.dashboard-code-sources time { color: var(--muted); }
 .dashboard-development-grid h3 small { color: var(--muted); font-size: .7rem; font-weight: 400; }
 .dashboard-code-ranks .dashboard-code-person { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: calc(var(--dashboard-text) * .95); }
 .dashboard-code-person .dashboard-avatar { flex: 0 0 auto; }

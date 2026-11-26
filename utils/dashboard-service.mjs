@@ -21,9 +21,9 @@ async function sameSecret(a, b) {
   return diff === 0
 }
 
-export function createDashboardService({ fetcher = globalThis.fetch, now = Date.now } = {}) {
+export function createDashboardService({ fetcher = globalThis.fetch, now = Date.now, gitcodeOptions } = {}) {
   const handlers = new Map()
-  return context => {
+  return (context, kv) => {
     const env = context.env || {}
     const keys = ['DASHBOARD_ENABLED', 'DASHBOARD_PUBLIC', 'DASHBOARD_ACCESS_CODE', 'FEISHU_APP_ID', 'FEISHU_APP_SECRET',
       'FEISHU_BITABLE_APP_TOKEN', 'FEISHU_BITABLE_TABLE_ID', 'FEISHU_BITABLE_VIEW_ID', 'FEISHU_FIELD_MAP',
@@ -31,13 +31,13 @@ export function createDashboardService({ fetcher = globalThis.fetch, now = Date.
     const scope = JSON.stringify(keys.map(key => env[key] || ''))
     if (!handlers.has(scope)) {
       if (handlers.size >= 4) handlers.delete(handlers.keys().next().value)
-      handlers.set(scope, createScopedService({ fetcher, now }))
+      handlers.set(scope, createScopedService({ fetcher, now, gitcodeOptions }))
     }
-    return handlers.get(scope)(context)
+    return handlers.get(scope)(context, kv)
   }
 }
 
-function createScopedService({ fetcher, now }) {
+function createScopedService({ fetcher, now, gitcodeOptions }) {
   // 仅为当前运行实例中的临时缓存；业务记录始终由飞书保存。
   let token, tokenPending, taskCache, taskPending
 
@@ -58,6 +58,11 @@ function createScopedService({ fetcher, now }) {
       const status = Number(result.status)
       if (status === 0) throw new Error(result.type === 'opaqueredirect' ? 'OPAQUE_REDIRECT' : 'OPAQUE_RESPONSE')
       if (!Number.isInteger(status) || status < 100 || status > 599) throw new Error('INVALID_HTTP_RESPONSE')
+      if (status === 429) {
+        const after = result.headers?.get?.('Retry-After')?.trim()
+        const delay = /^\d+$/.test(after || '') ? Number(after) * 1000 : Date.parse(after) - now()
+        throw Object.assign(new Error('UPSTREAM_HTTP_429'), { retryAfterMs: Number.isFinite(delay) ? Math.max(0, delay) : 0 })
+      }
       if (status < 200 || status >= 300) throw new Error(status === 401 ? 'UPSTREAM_UNAUTHORIZED' : `UPSTREAM_HTTP_${status}`)
       if (status === 204) return []
       try { return await result.json() }
@@ -129,9 +134,10 @@ function createScopedService({ fetcher, now }) {
     return taskPending
   }
 
-  const development = createDashboardGitcode({ json, now })
+  const development = createDashboardGitcode({ ...gitcodeOptions, json, now })
 
-  return async function handle({ request, env = {} }) {
+  return async function handle(context, kv) {
+    const { request, env = {} } = context
     if (request.method !== 'GET') return response({ code: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'GET' })
     const required = ['FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_BITABLE_APP_TOKEN', 'FEISHU_BITABLE_TABLE_ID']
     const isPublic = env.DASHBOARD_PUBLIC === 'true'
@@ -146,7 +152,8 @@ function createScopedService({ fetcher, now }) {
       }
     }
     try {
-      const [data, activity] = await Promise.all([tasks(env), development(env)])
+      const waitUntil = typeof context.waitUntil === 'function' ? promise => context.waitUntil(promise) : undefined
+      const [data, activity] = await Promise.all([tasks(env), development(env, { kv, waitUntil })])
       // github 仅兼容缓存中的旧页面；内容由 GitCode 提供，不再请求 GitHub API。
       return response({ tasks: data.value, statusIssues: data.statusIssues, updatedAt: data.at, stale: data.stale, refreshSeconds: 30, development: activity, github: activity })
     } catch (error) {

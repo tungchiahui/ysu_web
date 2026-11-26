@@ -519,3 +519,218 @@ test('真实动态优先中文显示名与可信公开账号，opened不译作�
     assert(!JSON.stringify(invalid).includes('private@example.test'))
   }
 })
+
+function sharedGitcodeKv() {
+  const values = new Map()
+  return {
+    values,
+    get: async key => values.get(key) ?? null,
+    put: async (key, value) => {
+      assert.match(key, /^[a-z0-9_]{1,512}$/i)
+      values.set(key, value)
+    }
+  }
+}
+
+test('绑定KV后看板先返回飞书和快照，慢GitCode留在waitUntil', async () => {
+  const kv = sharedGitcodeKv(), jobs = []
+  let finishRequest, gitcodeFinished = false
+  const pendingUpstream = new Promise(resolve => { finishRequest = resolve })
+  const env = { DASHBOARD_ENABLED: 'true', DASHBOARD_PUBLIC: 'true', FEISHU_APP_ID: 'test', FEISHU_APP_SECRET: 'test',
+    FEISHU_BITABLE_APP_TOKEN: 'test', FEISHU_BITABLE_TABLE_ID: 'test', DASHBOARD_GITCODE_REPOS: 'team/robot' }
+  const service = createDashboardService({ now: () => instant, fetcher: async url => {
+    if (url.includes('open.feishu.cn')) return Response.json(url.includes('/auth/')
+      ? { code: 0, tenant_access_token: 'test-tenant' }
+      : { code: 0, data: { items: [], has_more: false } })
+    await pendingUpstream
+    gitcodeFinished = true
+    return Response.json(url.includes('/contributors') ? [{ name: 'Author', contributions: 5 }] : { events: [] })
+  } })
+  const context = { request: new Request('https://example.test/api/dashboard'), env, waitUntil(promise) { jobs.push(promise) } }
+  try {
+    const first = await (await service(context, kv)).json()
+    assert.deepEqual(first.tasks, [])
+    assert.equal(first.development.sources[0].contributionsStatus, 'pending')
+    assert.equal(first.development.sources[0].eventsStatus, 'pending')
+    assert.equal(first.development.contributionCoverage, 0)
+    assert.equal(gitcodeFinished, false)
+    await service(context, kv)
+    assert.equal(jobs.length, 1)
+  } finally { finishRequest() }
+  await jobs[0]
+  const second = await (await service(context, kv)).json()
+  assert.equal(second.development.contributionCoverage, 1)
+  assert.equal(second.development.contributors[0].count, 5)
+  assert.equal(second.development.sources[0].eventsStatus, 'synced')
+  assert.equal(jobs.length, 1)
+})
+
+test('多个新实例从KV接续几十个仓库，单项失败仍统计贡献且不存原始邮箱', async () => {
+  const kv = sharedGitcodeKv(), jobs = [], calls = []
+  let time = instant
+  const rows = organizationRows(32)
+  const json = async url => {
+    calls.push(url)
+    if (url.includes('/orgs/')) return rows
+    if (url.endsWith('/contributors?type=authors')) return [{ name: 'Author', email: 'private@example.test', contributions: 5 }]
+    if (url.includes('/repo-000/')) throw new Error('UPSTREAM_HTTP_403')
+    return { events: [] }
+  }
+  const poll = (env = organizationConfig) => createDashboardGitcode({ json, now: () => time, maxRequests: 8 })(env,
+    { kv, waitUntil: promise => jobs.push(promise) })
+  assert.equal((await poll()).organization.includedCount, undefined)
+  await jobs.pop()
+  time += 30_000
+  const partial = await poll()
+  assert.equal(partial.contributionCoverage, 4)
+  assert.equal(partial.sources[0].contributionsStatus, 'synced')
+  assert.equal(partial.sources[0].eventsStatus, 'failed')
+  assert.equal(partial.sources[0].eventsReason, 'HTTP_403')
+  assert.equal(partial.sources.at(-1).contributionsStatus, 'pending')
+  assert.equal(partial.sources.at(-1).contributionsReason, undefined)
+  await jobs.pop()
+  for (let round = 2; round < 9; round++) {
+    time += 30_000
+    await poll()
+    await jobs.pop()
+  }
+  time += 30_000
+  const complete = await poll()
+  assert.equal(complete.contributionCoverage, 32)
+  assert.equal(complete.contributors.length, 1)
+  assert.equal(complete.contributors[0].count, 160)
+  assert.equal(calls.filter(url => url.includes('/orgs/')).length, 1)
+  assert.equal(calls.length, 65)
+  assert.equal(jobs.length, 0)
+  for (const [key, value] of kv.values) {
+    assert(!key.includes('org-test-token-only'))
+    assert(!value.includes('org-test-token-only'))
+    assert(!value.includes('private@example.test'))
+  }
+  const rotated = await poll({ ...organizationConfig, DASHBOARD_GITCODE_TOKEN: 'new-test-token' })
+  assert.equal(rotated.contributionCoverage, 0)
+  assert.equal(rotated.organization.includedCount, undefined)
+  await jobs.pop()
+})
+
+test('目录分页跨批续跑，读取结束前不发布残缺目录', async () => {
+  const kv = sharedGitcodeKv(), jobs = [], pages = []
+  let time = instant
+  const rows = organizationRows(105)
+  const poll = () => createDashboardGitcode({ now: () => time, maxRequests: 1, json: async url => {
+    if (!url.includes('/orgs/')) return []
+    const page = Number(new URL(url).searchParams.get('page'))
+    pages.push(page)
+    return rows.slice((page - 1) * 100, page * 100)
+  } })(organizationConfig, { kv, waitUntil: promise => jobs.push(promise) })
+  assert.equal((await poll()).organization.includedCount, undefined)
+  await jobs.pop()
+  time += 30_000
+  assert.equal((await poll()).organization.includedCount, undefined)
+  await jobs.pop()
+  time += 30_000
+  assert.equal((await poll()).organization.includedCount, 105)
+  await jobs.pop()
+  assert.deepEqual(pages, [1, 2])
+})
+
+test('单请求超时后保留旧贡献，批次末尾剩余任务不记作接口失败', async () => {
+  const kv = sharedGitcodeKv(), jobs = []
+  let time = instant, elapsed = 0
+  const env = { ...organizationConfig, DASHBOARD_GITCODE_ORG: '', DASHBOARD_GITCODE_REPOS: 'team/one,team/two' }
+  const options = { kv, waitUntil: promise => jobs.push(promise) }
+  const initial = createDashboardGitcode({ now: () => time, json: async url => url.includes('/events') ? { events: [] } : [{ name: 'Author', contributions: 5 }] })
+  await initial(env, options)
+  await jobs.pop()
+  time += 10 * 60_000
+  const retried = createDashboardGitcode({ now: () => time, budgetMs: 200, requestTimeoutMs: 25, elapsedNow: () => elapsed, concurrency: 1,
+    json: async (url, { signal }) => {
+      assert(url.includes('/team/one/contributors'))
+      elapsed = 190
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
+    }
+  })
+  await retried(env, options)
+  await jobs.pop()
+  const result = await retried(env, options)
+  assert.equal(result.sources[0].contributionsStatus, 'stale')
+  assert.equal(result.sources[0].contributionsReason, 'GITCODE_REQUEST_TIMEOUT')
+  assert.equal(result.sources[0].contributionsUpdatedAt, instant)
+  assert.equal(result.sources[0].eventsStatus, 'stale')
+  assert.equal(result.sources[0].eventsReason, undefined)
+  assert.equal(result.contributionCoverage, 2)
+  assert.equal(jobs.length, 0)
+})
+
+test('429按Retry-After暂缓整个令牌的后续批次', async () => {
+  const kv = sharedGitcodeKv(), jobs = []
+  let time = instant, gitcodeCalls = 0
+  const env = { DASHBOARD_ENABLED: 'true', DASHBOARD_PUBLIC: 'true', FEISHU_APP_ID: 'test', FEISHU_APP_SECRET: 'test',
+    FEISHU_BITABLE_APP_TOKEN: 'test', FEISHU_BITABLE_TABLE_ID: 'test', DASHBOARD_GITCODE_REPOS: 'team/robot' }
+  const service = createDashboardService({ now: () => time, gitcodeOptions: { concurrency: 1 }, fetcher: async url => {
+    if (url.includes('open.feishu.cn')) return Response.json(url.includes('/auth/')
+      ? { code: 0, tenant_access_token: 'test-tenant' }
+      : { code: 0, data: { items: [], has_more: false } })
+    gitcodeCalls++
+    return new Response(null, { status: 429, headers: { 'Retry-After': '120' } })
+  } })
+  const context = { request: new Request('https://example.test/api/dashboard'), env, waitUntil: promise => jobs.push(promise) }
+  await service(context, kv)
+  await jobs.pop()
+  time += 90_000
+  const during = await (await service(context, kv)).json()
+  assert.equal(gitcodeCalls, 1)
+  assert.equal(jobs.length, 0)
+  assert.equal(during.development.sources[0].contributionsReason, 'HTTP_429')
+  assert.equal(during.development.sources[0].eventsStatus, 'pending')
+  time += 30_000
+  await service(context, kv)
+  await jobs.pop()
+  assert.equal(gitcodeCalls, 2)
+})
+
+test('另一个函数实例已保存进度时，慢批次不会用旧底稿覆盖KV', async () => {
+  const kv = sharedGitcodeKv(), jobs = []
+  const options = { kv, waitUntil: promise => jobs.push(promise) }
+  const env = { ...organizationConfig, DASHBOARD_GITCODE_ORG: '', DASHBOARD_GITCODE_REPOS: 'team/one' }
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const slow = createDashboardGitcode({ now: () => instant, json: async url => {
+    await gate
+    return url.includes('/events') ? { events: [] } : [{ name: 'Author', contributions: 1 }]
+  } })
+  const fast = createDashboardGitcode({ now: () => instant + 1, json: async url =>
+    url.includes('/events') ? { events: [] } : [{ name: 'Author', contributions: 2 }]
+  })
+  try {
+    await slow(env, options)
+    await fast(env, options)
+    await jobs[1]
+  } finally { release() }
+  await jobs[0]
+  const result = await fast(env, options)
+  assert.equal(result.syncMode, 'kv')
+  assert.equal(result.contributors[0].count, 2)
+})
+
+test('KV读取临时失败仍展示未过期旧值，超过24小时后去掉旧值', async () => {
+  const kv = sharedGitcodeKv(), jobs = []
+  const options = { kv, waitUntil: promise => jobs.push(promise) }
+  const env = { DASHBOARD_GITCODE_REPOS: 'team/one' }
+  let time = instant
+  const read = createDashboardGitcode({ now: () => time, json: async url =>
+    url.includes('/events') ? { events: [] } : [{ name: 'Author', contributions: 5 }]
+  })
+  await read(env, options)
+  await jobs.pop()
+  kv.get = async () => { throw new Error('KV_UNAVAILABLE') }
+  const cached = await read(env, options)
+  assert.equal(cached.cacheUnavailable, true)
+  assert.equal(cached.contributors[0].count, 5)
+  assert.equal(jobs.length, 0)
+  time += 24 * 60 * 60_000 + 1
+  const expired = await read(env, options)
+  assert.equal(expired.contributionCoverage, 0)
+  assert.deepEqual(expired.contributors, [])
+  assert.equal(expired.sources[0].contributionsUpdatedAt, undefined)
+})
