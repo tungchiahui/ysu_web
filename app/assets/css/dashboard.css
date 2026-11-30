@@ -36,6 +36,29 @@
 .dashboard-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .dashboard-panel-heading h2 { font-size: calc(var(--dashboard-text) * 1.1); line-height: 1.3; }
 .dashboard-panel-heading > span { flex: 0 0 auto; font-size: calc(var(--dashboard-text) * .85); color: var(--muted); }
+.dashboard-task-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "title status count";
+  gap: 4px 12px;
+}
+.dashboard-task-heading h2 { grid-area: title; white-space: nowrap; }
+.dashboard-task-heading > span { grid-area: count; white-space: nowrap; }
+.dashboard-task-status {
+  grid-area: status;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 12px;
+  color: var(--muted);
+  font-size: calc(var(--dashboard-text) * .75);
+  line-height: 1.45;
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .dashboard-task-heading:has(.dashboard-task-status) { grid-template-areas: "title . count" "status status status"; }
+  .dashboard-task-status { justify-content: flex-start; text-align: left; }
+}
 .dashboard-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .dashboard-tabs button { padding: 7px 12px; background: var(--surface-tint); }
 .dashboard-tabs button.active { background: var(--surface-soft); }

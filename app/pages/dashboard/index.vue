@@ -433,7 +433,6 @@ onBeforeUnmount(() => {
     <template v-else>
       <p v-if="data.demo" class="dashboard-notice">本地演示数据</p>
       <p v-if="updateInterrupted" role="status" class="dashboard-notice dashboard-warning">{{ message || '更新暂时中断，正在显示上次结果。' }} 上次更新 {{ formatTime(data.updatedAt) }}</p>
-      <p v-if="missingStatusCount || statusIssues.length" role="status" class="dashboard-notice dashboard-warning"><template v-if="missingStatusCount">{{ missingStatusCount }} 项状态未填写，暂按未完成展示、不计分。</template><template v-if="statusIssues.length">{{ statusIssues.length }} 项状态无法识别，暂未纳入统计。<button type="button" class="dashboard-text-button" @click="showStatusIssues = true">查看异常任务 →</button></template></p>
       <div class="dashboard-toolbar">
         <div class="dashboard-filters">
           <div class="dashboard-query"><label for="task-search" class="visually-hidden">搜索任务</label><input id="task-search" v-model="search" type="search" placeholder="搜索任务、执行人或备注"><label for="task-group" class="visually-hidden">组别</label><select id="task-group" v-model="selectedGroup"><option value="all">全部组别</option><option v-for="group in groups" :key="group" :value="group">{{ group }}</option></select></div>
@@ -447,7 +446,17 @@ onBeforeUnmount(() => {
       </div>
       <div class="dashboard-grid">
         <section class="dashboard-panel dashboard-tasks" aria-label="任务列表">
-          <div class="dashboard-panel-heading"><h2>任务进展</h2><span>{{ visibleTasks.length }} 项</span></div>
+          <div class="dashboard-panel-heading dashboard-task-heading">
+            <h2>任务进展</h2>
+            <div v-if="missingStatusCount || statusIssues.length" role="status" class="dashboard-task-status">
+              <span v-if="missingStatusCount">{{ missingStatusCount }} 项状态未填写，暂按未完成展示、不计分。</span>
+              <span v-if="statusIssues.length">
+                {{ statusIssues.length }} 项状态无法识别，暂未纳入统计。
+                <button type="button" class="dashboard-text-button" @click="showStatusIssues = true">查看异常任务 →</button>
+              </span>
+            </div>
+            <span>{{ visibleTasks.length }} 项</span>
+          </div>
           <div class="dashboard-tabs" aria-label="任务状态筛选"><button v-for="status in statuses" :key="status.value" type="button" :aria-pressed="selectedStatus === status.value" :class="{ active: selectedStatus === status.value }" @click="selectedStatus = status.value">{{ status.label }} <span>{{ status.count }}</span></button></div>
           <div v-if="pageTasks.length" ref="taskList" class="dashboard-task-list" :style="{ '--dashboard-columns': layout.columns, '--dashboard-rows': layout.rows }">
             <article v-for="task in pageTasks" :key="task.id" class="dashboard-task" :class="dashboardTaskState(task, currentTime)" @click="openCard($event, task.id)">
