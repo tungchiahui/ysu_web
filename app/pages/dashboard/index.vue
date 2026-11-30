@@ -403,9 +403,9 @@ onBeforeUnmount(() => {
         <button type="button" :aria-pressed="fullscreen" @click="toggleFullscreen">{{ fullscreen ? '退出全屏' : '浏览器全屏' }}</button>
         <button v-if="data && authorization" type="button" @click="lock">锁定</button>
         </div>
+        <p v-if="displayMessage" class="dashboard-display-message" role="status">{{ displayMessage }}</p>
       </div>
     </header>
-    <p v-if="displayMessage" class="dashboard-notice" role="status">{{ displayMessage }}</p>
 
     <section v-if="phase === 'locked'" class="dashboard-gate dashboard-access" :class="{ 'is-verifying': loading }" :aria-busy="loading" aria-labelledby="dashboard-unlock-title">
       <div class="dashboard-gate-visual" aria-hidden="true"><div class="dashboard-radar"><span /><i /></div><span class="dashboard-gate-signal">YSU / MISSION CONTROL</span></div>
@@ -431,12 +431,16 @@ onBeforeUnmount(() => {
     </section>
 
     <template v-else>
-      <p v-if="data.demo" class="dashboard-notice">本地演示数据</p>
-      <p v-if="updateInterrupted" role="status" class="dashboard-notice dashboard-warning">{{ message || '更新暂时中断，正在显示上次结果。' }} 上次更新 {{ formatTime(data.updatedAt) }}</p>
       <div class="dashboard-toolbar">
         <div class="dashboard-filters">
           <div class="dashboard-query"><label for="task-search" class="visually-hidden">搜索任务</label><input id="task-search" v-model="search" type="search" placeholder="搜索任务、执行人或备注"><label for="task-group" class="visually-hidden">组别</label><select id="task-group" v-model="selectedGroup"><option value="all">全部组别</option><option v-for="group in groups" :key="group" :value="group">{{ group }}</option></select></div>
-          <p class="dashboard-update"><span :class="{ interrupted: updateInterrupted }" />{{ updateInterrupted ? '等待更新' : '自动更新中' }} · {{ formatTime(data.updatedAt) }} <button type="button" class="dashboard-text-button" @click="resetDisplay">重置显示</button></p>
+          <p class="dashboard-update">
+            <i aria-hidden="true" :class="{ interrupted: updateInterrupted }" />
+            <span role="status">
+              <template v-if="data.demo">本地演示 · </template>{{ updateInterrupted ? '更新中断，显示上次结果' : '自动更新中' }} · {{ formatTime(data.updatedAt) }}
+            </span>
+            <button type="button" class="dashboard-text-button" @click="resetDisplay">重置显示</button>
+          </p>
         </div>
         <section class="dashboard-stats" aria-label="任务概览">
           <div><span>待办任务</span><strong>{{ counts.todo + counts.overdue }}</strong></div>
