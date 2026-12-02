@@ -1,6 +1,9 @@
+import { articleVisibilityField } from './article-visibility.mjs'
+
 export function newsFrontmatterFields(z) {
   return {
     title: z.string().trim().min(1, '标题不能为空'),
+    visibility: articleVisibilityField(z),
     authors: z.array(z.string().trim().min(1, '作者姓名不能为空'))
       .refine(names => new Set(names).size === names.length, '作者姓名不能重复').optional()
   }

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { posix, resolve } from 'node:path'
-import { getWikiContentMeta } from './wiki-content-meta'
+import { getWikiContentMeta } from './wiki-content-meta.ts'
 
 interface MarkdownNode {
   type: string
@@ -11,7 +11,7 @@ interface MarkdownNode {
 
 // Resolve links before Nuxt Content's default slugger strips Chinese file names.
 // Source Markdown stays unchanged in the independent content repository.
-export default function remarkWikiLinks() {
+export default function remarkWikiLinks({ contentDir = 'content' } = {}) {
   return (tree: MarkdownNode, file: { id?: string; path?: string }) => {
     const id = String(file.id || file.path || '').replace(/\\/g, '/')
     const stem = (id.includes(':') ? id.slice(id.indexOf(':') + 1) : id)
@@ -35,7 +35,7 @@ export default function remarkWikiLinks() {
             try { relativePath = decodeURIComponent(relativePath) } catch {}
             const target = posix.normalize(posix.join(posix.dirname(stem), relativePath))
             const meta = getWikiContentMeta(target.replace(/\.mdc?$/i, ''))
-            if (meta && existsSync(resolve('content', target))) {
+            if (meta && existsSync(resolve(contentDir, target))) {
               node.url = meta.path + match[2]
             } else {
               // Markdown tutorials also contain illustrative links to absent files.

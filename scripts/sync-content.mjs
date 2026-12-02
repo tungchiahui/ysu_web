@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { prepareProtectedArticles } from './prepare-protected-articles.mjs'
 
 // These are generated mirrors. Edit the source repository, never these directories.
 const root = process.cwd()
@@ -70,6 +71,7 @@ try {
   for (const [from, to] of targets) {
     await fs.cp(path.join(source, from), path.join(staging, to), { recursive: true })
   }
+  await prepareProtectedArticles(path.join(staging, 'content'), path.join(staging, '.content-data'))
   await fs.writeFile(path.join(staging, '.content-data', 'source.json'),
     JSON.stringify({ repository: localPath ? 'local' : repository, ref, revision }, null, 2) + '\n')
 

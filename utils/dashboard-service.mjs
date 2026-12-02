@@ -1,5 +1,6 @@
 import { normalizeDashboardRecords } from './dashboard-data.mjs'
 import { createDashboardGitcode } from './dashboard-gitcode.mjs'
+import { hasAccessCode, isAccessCodeConfigured } from './site-access.mjs'
 
 const FEISHU = 'https://open.feishu.cn/open-apis'
 const TASK_TTL = 30_000
@@ -10,15 +11,6 @@ function response(body, status = 200, extra = {}) {
     status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow', ...extra }
   })
-}
-
-async function sameSecret(a, b) {
-  const encode = value => new TextEncoder().encode(value)
-  const [left, right] = await Promise.all([a, b].map(value => crypto.subtle.digest('SHA-256', encode(value))))
-  const x = new Uint8Array(left), y = new Uint8Array(right)
-  let diff = 0
-  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i]
-  return diff === 0
 }
 
 export function createDashboardService({ fetcher = globalThis.fetch, now = Date.now, gitcodeOptions } = {}) {
@@ -141,15 +133,11 @@ function createScopedService({ fetcher, now, gitcodeOptions }) {
     if (request.method !== 'GET') return response({ code: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'GET' })
     const required = ['FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_BITABLE_APP_TOKEN', 'FEISHU_BITABLE_TABLE_ID']
     const isPublic = env.DASHBOARD_PUBLIC === 'true'
-    if (env.DASHBOARD_ENABLED !== 'true' || required.some(key => !env[key]) || (!isPublic && !/^[\x21-\x7e]{12,128}$/.test(String(env.DASHBOARD_ACCESS_CODE || '')))) {
+    if (env.DASHBOARD_ENABLED !== 'true' || required.some(key => !env[key]) || (!isPublic && !isAccessCodeConfigured(env.DASHBOARD_ACCESS_CODE))) {
       return response({ code: 'NOT_CONFIGURED', message: '看板尚未开放，请联系团队负责人。' }, 503)
     }
-    if (!isPublic) {
-      const authorization = request.headers.get('Authorization') || ''
-      const code = authorization.startsWith('Bearer ') ? authorization.slice(7) : ''
-      if (!code || code.length > 1000 || !await sameSecret(code, env.DASHBOARD_ACCESS_CODE)) {
-        return response({ code: 'ACCESS_REQUIRED', message: '请输入正确的访问口令。' }, 401)
-      }
+    if (!isPublic && !await hasAccessCode(request, env.DASHBOARD_ACCESS_CODE)) {
+      return response({ code: 'ACCESS_REQUIRED', message: '请输入正确的访问口令。' }, 401)
     }
     try {
       const waitUntil = typeof context.waitUntil === 'function' ? promise => context.waitUntil(promise) : undefined

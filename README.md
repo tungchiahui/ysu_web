@@ -79,7 +79,22 @@ GitHub Actions 自带的 `GITHUB_TOKEN` 通常只授权当前仓库，读取另�
 
 ## 新闻资料
 
-新闻 frontmatter 仅写 `title` 与 `authors`（姓名列表，空作者用 `[]`）。日期从 `YYYY-MM-DD-短标题.md` 文件名生成，列表封面取正文首张图片，摘要取正文首段。原有页面布局与风格不变；详细约定见内容仓库 `docs/新闻资料规范.md`。开发和构建执行 `news:check`，辅助回归命令为 `npm run news:test`。
+新闻 frontmatter 使用 `title`、可选 `authors`（姓名列表，空作者用 `[]`）及可选 `visibility`。日期从 `YYYY-MM-DD-短标题.md` 文件名生成。公开新闻的列表封面取正文首张图片，摘要取正文首段。开发和构建执行 `news:check`，辅助回归命令为 `npm run news:test`。
+
+## 文章访问口令
+
+Wiki 和新闻可在原 Markdown 的 frontmatter 中设置 `visibility: private`。
+
+```yaml
+---
+title: 示例文章
+visibility: private
+---
+```
+
+省略字段或使用 `visibility: public` 时直接阅读。Wiki 的首页和每个章节分别设置。受限文章仍按原标题和网址出现在目录，旁边标记「需口令」。正文通过 `/api/protected-article` 验证 EO 函数环境中的 `DASHBOARD_ACCESS_CODE` 后读取。看板和文章分别解锁，共用该变量中的口令。
+
+内容仓库、图片和附件保持公开，文章口令只保护官网正文。构建生成公开文章目录和函数专用正文模块，随现有部署流程发布。开发时可在本地 `.env` 设一个测试用的 `DASHBOARD_ACCESS_CODE`，使用 `npm run dev` 验证。回归测试使用 `npm run article:test`。
 
 ## 当前资料状态
 
@@ -103,6 +118,6 @@ Wiki 的相对 Markdown 章节链接会在解析时转换为网站拼音地址�
 
 ## Wiki 作者
 
-Wiki 的手写 frontmatter 使用 `title` 和可选姓名列表 `authors`，完整格式见 `docs/Wiki资料规范.md`。作者头像和姓名显示在文章标题下，有成员档案时可点击进入对应详情，没有成员档案时进入展示署名文章的作者页；章节未填写作者时继承教程首页，显式 `authors: []` 则不展示作者。Wiki 目录展开后首先显示“首页”入口，跳转到教程的 `index.md`；界面以教程标题显示，不使用文件名。路径、章节编号和目录日期继续自动生成。
+Wiki 的手写 frontmatter 使用 `title`、可选姓名列表 `authors` 以及可选 `visibility`。作者头像和姓名显示在文章标题下，有成员档案时可点击进入对应详情，没有成员档案时进入展示署名文章的作者页；章节未填写作者时继承教程首页，显式 `authors: []` 则不展示作者。Wiki 目录展开后首先显示“首页”入口，跳转到教程的 `index.md`；界面以教程标题显示，不使用文件名。路径、章节编号和目录日期继续自动生成。
 
 `npm run wiki:check` 同时检查作者格式和原有章节/链接；`npm run wiki:test` 验证作者继承、覆盖和错误输入。

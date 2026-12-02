@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { site } from '~/data/site'
+definePageMeta({ key: route => route.path })
 type NewsItem = Record<string, any>
 
 const route = useRoute()
 const slug = decodeURIComponent(String(route.params.slug ?? ''))
 const newsPath = `/news/${slug}`
 
-const { data: page } = await useAsyncData<NewsItem | null>(`news:${slug}`, () =>
+const { data: article } = await useAsyncData<NewsItem | null>(`news:${slug}`, () =>
   queryCollection('news').path(newsPath).first() as Promise<NewsItem | null>
 )
+const { page, locked, unlock } = useProtectedArticle(article)
 
 if (!page.value) {
   throw createError({
@@ -46,7 +48,8 @@ const formatDate = (value: unknown) => {
         <span>{{ formatDate(page.date) }}</span>
       </div>
 
-      <div class="content-prose">
+      <ProtectedArticleGate v-if="locked" :article="page.stem" @unlock="unlock" />
+      <div v-else class="content-prose">
         <ContentRenderer :value="page" />
       </div>
 

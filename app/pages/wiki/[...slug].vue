@@ -19,6 +19,7 @@ interface WikiPage {
   path: string
   stem?: string
   title: string
+  visibility?: 'public' | 'private' | null
   authors?: string[] | null
   date?: string
   chapter?: string
@@ -36,11 +37,12 @@ interface WikiPage {
 const route = useRoute()
 const cleanPath = computed(() => route.path.replace(/\/$/, '') || '/')
 
-const { data: page, pending } = await useAsyncData<WikiPage | null>(
+const { data: article, pending } = await useAsyncData<WikiPage | null>(
   computed(() => `wiki-page-${cleanPath.value}`),
   () => queryCollection('wiki').path(cleanPath.value).first() as Promise<WikiPage | null>,
   { watch: [cleanPath] }
 )
+const { page, locked, unlock } = useProtectedArticle(article)
 
 if (!pending.value && !page.value) {
   throw createError({
@@ -67,6 +69,7 @@ const { data: docItems } = await useAsyncData<WikiPage[]>(
         'path',
         'stem',
         'title',
+        'visibility',
         'authors',
         'date',
         'chapterOrder',
@@ -695,7 +698,7 @@ function normalizePath(path: string) {
             @click="closeDrawers"
           >
             <span v-if="item.chapter" class="doc-nav-number">{{ item.chapter }}</span>
-            <span>{{ item.isWikiIndex ? '首页' : item.title }}</span>
+            <span>{{ item.isWikiIndex ? '首页' : item.title }} <small v-if="item.visibility === 'private'" class="article-visibility-label">需口令</small></span>
           </NuxtLink>
         </nav>
       </aside>
@@ -744,7 +747,8 @@ function normalizePath(path: string) {
             </div>
           </header>
 
-          <div ref="contentRoot" class="wiki-content-body" @click.capture="handleContentAnchorClick">
+          <ProtectedArticleGate v-if="locked" :key="page.stem" :article="page.stem || ''" @unlock="unlock" />
+          <div v-else ref="contentRoot" class="wiki-content-body" @click.capture="handleContentAnchorClick">
             <ContentRenderer :value="page" />
           </div>
 

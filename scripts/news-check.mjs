@@ -36,5 +36,5 @@ if (errors.length) {
   console.error(`新闻检查失败，共 ${errors.length} 个问题：\n${errors.join('\n')}`)
   process.exitCode = 1
 } else {
-  console.log(`新闻检查通过：${files.length} 篇，手写字段仅 title/authors，日期及正文图片正常。`)
+  console.log(`新闻检查通过：${files.length} 篇，标题、作者、可见范围、日期及图片路径正常。`)
 }

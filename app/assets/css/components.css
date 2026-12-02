@@ -94,3 +94,9 @@
 .section-heading.compact h2 {
   font-size: 1.7rem;
 }
+.article-visibility-label {
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}

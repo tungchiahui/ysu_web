@@ -5,6 +5,7 @@ interface WikiListItem {
   path: string
   stem?: string
   title?: string
+  visibility?: 'public' | 'private' | null
   date?: string
   chapter?: string
   chapterOrder?: string
@@ -38,6 +39,7 @@ const { data: wikis, pending } = await useAsyncData<WikiListItem[]>('wiki-list-m
       'path',
       'stem',
       'title',
+      'visibility',
       'date',
       'chapterOrder',
       'chapterDepth',
@@ -190,6 +192,7 @@ function matchesQuery(wiki: WikiListItem, query: string) {
             <div class="wiki-doc-meta">
               <span>{{ doc.date || '未标注日期' }}</span>
               <span>{{ doc.chapters.length }} 个章节</span>
+              <span v-if="doc.index?.visibility === 'private'" class="article-visibility-label">需口令</span>
             </div>
           </div>
 
@@ -208,7 +211,7 @@ function matchesQuery(wiki: WikiListItem, query: string) {
           <li v-if="doc.index" class="wiki-chapter-item wiki-index-item">
             <NuxtLink :to="doc.index.path" class="wiki-chapter-link">
               <span class="wiki-chapter-number">首页</span>
-              <span>{{ doc.title }}</span>
+              <span>{{ doc.title }} <small v-if="doc.index.visibility === 'private'" class="article-visibility-label">需口令</small></span>
             </NuxtLink>
           </li>
           <li
@@ -219,7 +222,7 @@ function matchesQuery(wiki: WikiListItem, query: string) {
           >
             <NuxtLink :to="chapter.path" class="wiki-chapter-link">
               <span v-if="chapter.chapter" class="wiki-chapter-number">{{ chapter.chapter }}</span>
-              <span>{{ chapter.title || '无标题' }}</span>
+              <span>{{ chapter.title || '无标题' }} <small v-if="chapter.visibility === 'private'" class="article-visibility-label">需口令</small></span>
             </NuxtLink>
           </li>
         </ol>

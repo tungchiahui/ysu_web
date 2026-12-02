@@ -10,7 +10,7 @@
     "build": "nuxt build",
     "generate": "nuxt generate",
     "wiki:check": "node scripts/wiki-check.mjs",
-    "content:sync": "node --env-file-if-exists=.env scripts/sync-content.mjs",
+    "content:sync": "node --experimental-strip-types --env-file-if-exists=.env scripts/sync-content.mjs",
     "predev": "npm run content:sync && npm run members:check && npm run news:check",
     "prebuild": "npm run content:sync && npm run members:check && npm run wiki:check && npm run news:check",
     "pregenerate": "npm run content:sync && npm run members:check && npm run wiki:check && npm run news:check",
@@ -25,10 +25,12 @@
     "wiki:output-test": "node --experimental-strip-types --test tests/wiki-output.test.mjs",
     "news:check": "node scripts/news-check.mjs",
     "news:test": "node --test tests/news.test.mjs",
-    "wiki:toc-test": "node --experimental-strip-types --test tests/wiki-content-ready.test.mjs tests/wiki-toc-scroll.test.mjs tests/wiki-anchor-scroll.test.mjs"
+    "wiki:toc-test": "node --experimental-strip-types --test tests/wiki-content-ready.test.mjs tests/wiki-toc-scroll.test.mjs tests/wiki-anchor-scroll.test.mjs",
+    "article:test": "node --experimental-strip-types --test tests/protected-articles.test.mjs"
   },
   "dependencies": {
     "@nuxt/content": "^3.13.0",
+    "@nuxtjs/mdc": "^0.21.1",
     "better-sqlite3": "^12.9.0",
     "medium-zoom": "^1.1.0",
     "nuxt": "^4.4.0",

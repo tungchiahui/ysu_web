@@ -90,8 +90,18 @@ export default defineNuxtConfig({
     }
   },
   hooks: {
-    'nitro:init'(nitro) {
-      if (nitro.options.dev || !nitro.options.static) return
+    async 'nitro:init'(nitro) {
+      if (nitro.options.dev) {
+        const [{ fromWebHandler }, { onRequest }] = await Promise.all([
+          import('h3'), import('./edge-functions/api/protected-article.js')
+        ])
+        nitro.options.devHandlers.push({
+          route: '/api/protected-article',
+          handler: fromWebHandler(request => onRequest({ request, env: process.env }))
+        })
+        return
+      }
+      if (!nitro.options.static) return
       // EO 的 Nuxt 适配器会重写 publicDir，必须检查本次构建真正的输出目录。
       nitro.hooks.hook('compiled', async () => {
         await validateWikiOutput(nitro.options.output.publicDir, nitro.options.rootDir)
