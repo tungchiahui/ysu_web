@@ -110,6 +110,7 @@ const docGroups = computed<WikiDocGroup[]>(() => {
         }))
     }))
     .sort((a, b) =>
+      Number(b.index?.visibility === 'private') - Number(a.index?.visibility === 'private') ||
       String(b.date || '').localeCompare(String(a.date || '')) ||
       a.title.localeCompare(b.title, 'zh-CN')
     )
