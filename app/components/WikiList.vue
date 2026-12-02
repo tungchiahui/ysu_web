@@ -187,13 +187,13 @@ function matchesQuery(wiki: WikiListItem, query: string) {
       <article v-for="doc in filteredDocGroups" :key="doc.key" class="wiki-doc-card">
         <header class="wiki-doc-header">
           <div class="wiki-doc-title-block">
-            <NuxtLink :to="doc.path" class="wiki-doc-title">
-              {{ doc.title }}
-            </NuxtLink>
+            <div class="wiki-doc-title-row">
+              <NuxtLink :to="doc.path" class="wiki-doc-title">{{ doc.title }}</NuxtLink>
+              <ArticleVisibilityBadge v-if="doc.index?.visibility === 'private'" />
+            </div>
             <div class="wiki-doc-meta">
               <span>{{ doc.date || '未标注日期' }}</span>
               <span>{{ doc.chapters.length }} 个章节</span>
-              <span v-if="doc.index?.visibility === 'private'" class="article-visibility-label">需口令</span>
             </div>
           </div>
 
@@ -212,7 +212,7 @@ function matchesQuery(wiki: WikiListItem, query: string) {
           <li v-if="doc.index" class="wiki-chapter-item wiki-index-item">
             <NuxtLink :to="doc.index.path" class="wiki-chapter-link">
               <span class="wiki-chapter-number">首页</span>
-              <span>{{ doc.title }} <small v-if="doc.index.visibility === 'private'" class="article-visibility-label">需口令</small></span>
+              <span>{{ doc.title }} <ArticleVisibilityBadge v-if="doc.index.visibility === 'private'" /></span>
             </NuxtLink>
           </li>
           <li
@@ -223,7 +223,7 @@ function matchesQuery(wiki: WikiListItem, query: string) {
           >
             <NuxtLink :to="chapter.path" class="wiki-chapter-link">
               <span v-if="chapter.chapter" class="wiki-chapter-number">{{ chapter.chapter }}</span>
-              <span>{{ chapter.title || '无标题' }} <small v-if="chapter.visibility === 'private'" class="article-visibility-label">需口令</small></span>
+              <span>{{ chapter.title || '无标题' }} <ArticleVisibilityBadge v-if="chapter.visibility === 'private'" /></span>
             </NuxtLink>
           </li>
         </ol>

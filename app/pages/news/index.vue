@@ -63,7 +63,7 @@ const stats = computed(() => [
               <span class="news-date">{{ formatDate(item.date) }}</span>
               <span v-if="item.authors?.length" class="news-date">{{ item.authors.join('、') }}</span>
               <h3>{{ item.title }}</h3>
-              <span v-if="item.visibility === 'private'" class="article-visibility-label">需口令</span>
+              <ArticleVisibilityBadge v-if="item.visibility === 'private'" />
               <span v-else class="news-card-summary">{{ item.summary || item.description || '查看完整新闻内容。' }}</span>
             </span>
           </NuxtLink>

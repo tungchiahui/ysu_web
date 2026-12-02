@@ -76,6 +76,13 @@
   gap: 7px;
 }
 
+.wiki-doc-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+}
+
 .wiki-doc-title {
   color: var(--ink);
   font-size: 1.22rem;

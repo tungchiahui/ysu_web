@@ -698,7 +698,7 @@ function normalizePath(path: string) {
             @click="closeDrawers"
           >
             <span v-if="item.chapter" class="doc-nav-number">{{ item.chapter }}</span>
-            <span>{{ item.isWikiIndex ? '首页' : item.title }} <small v-if="item.visibility === 'private'" class="article-visibility-label">需口令</small></span>
+            <span>{{ item.isWikiIndex ? '首页' : item.title }} <ArticleVisibilityBadge v-if="item.visibility === 'private'" /></span>
           </NuxtLink>
         </nav>
       </aside>
