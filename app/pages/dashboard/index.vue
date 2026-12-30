@@ -6,7 +6,8 @@ import { dashboardGridLayout, dashboardTaskPages, dashboardMemberPath, dashboard
 import { DASHBOARD_PREFERENCES_KEY, dashboardPreferences, readDashboardPreferences } from '../../../utils/dashboard-experience.mjs'
 import { dashboardCodeProfile } from '../../../utils/dashboard-members.mjs'
 
-useHead({ title: `任务看板 | ${site.shortName}`, meta: [{ name: 'robots', content: 'noindex, nofollow' }], bodyAttrs: { class: 'dashboard-tech' } })
+useShareHead({ title: `任务看板 | ${site.shortName}`, description: '燕鹰战队内部任务看板，需要口令访问。' })
+useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }], bodyAttrs: { class: 'dashboard-tech' } })
 const route = useRoute()
 const router = useRouter()
 const screen = ref(false)

@@ -8,7 +8,11 @@ const { data: member } = await useAsyncData(`members:${slug}`, () =>
   queryCollection('members').where('name', '=', slug).first() as Promise<Member | null>)
 if (!member.value) throw createError({ statusCode: 404, statusMessage: '成员不存在' })
 const { data: rawMembers } = await useAsyncData('members:related', () => queryCollection('members').all() as Promise<Member[]>)
-useHead(() => ({ title: `${member.value?.name || '成员'} | ${site.shortName}` }))
+useShareHead(() => ({
+  title: `${member.value?.name || '成员'} | ${site.shortName}`,
+  type: 'profile',
+  description: [site.fullName, member.value?.affiliation, member.value?.name].filter(Boolean).join(' · ')
+}))
 const externalLinks = computed(() => member.value ? memberLinks(member.value) : [])
 const currentSeasons = computed(() => member.value ? memberSeasons(member.value) : [])
 const relatedMembers = computed(() => {

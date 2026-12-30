@@ -15,7 +15,11 @@ const profile = computed(() => wikiAuthorProfiles([name], members.value, site.lo
 if (!articles.value.length) {
   throw createError({ statusCode: 404, statusMessage: '作者不存在' })
 }
-useHead({ title: `${name} | ${site.shortName} Wiki 作者` })
+useShareHead({
+  title: `${name} | ${site.shortName} Wiki 作者`,
+  type: 'profile',
+  description: `查看${name}在${site.shortName} Wiki 署名的教程和章节。`
+})
 </script>
 
 <template>

@@ -2,7 +2,10 @@
 import { site } from '~/data/site'
 import { MEMBER_GROUPS, MEMBER_ROLES, matchesMember, memberSections, memberSeasons, seasonFilterLabel, type Member } from '~/utils/members'
 
-useHead({ title: `成员 | ${site.fullName}` })
+useShareHead({
+  title: `成员 | ${site.fullName}`,
+  description: '按赛季、组别和职务查看燕鹰战队的指导老师和学生成员。'
+})
 const { data: rawMembers } = await useAsyncData('members:list', () => queryCollection('members').all() as Promise<Member[]>)
 const search = ref('')
 const selectedSeason = ref('2027')

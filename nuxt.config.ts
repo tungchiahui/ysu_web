@@ -4,6 +4,7 @@ import { getWikiContentMeta } from './utils/wiki-content-meta'
 import site from './.content-data/site.json'
 import remarkWikiLinks from './utils/remark-wiki-links'
 import { parse } from 'yaml'
+import { prepareShareOutput } from './scripts/share-output.mjs'
 import { validateArticleOutput } from './scripts/article-output-check.mjs'
 import { validateWikiOutput } from './scripts/wiki-output-check.mjs'
 import { getNewsContentMeta } from './utils/news-content-meta.mjs'
@@ -115,6 +116,7 @@ export default defineNuxtConfig({
       nitro.hooks.hook('compiled', async () => {
         await validateWikiOutput(nitro.options.output.publicDir, nitro.options.rootDir)
         await validateArticleOutput(nitro.options.output.publicDir, articleRoutes)
+        await prepareShareOutput(nitro.options.output.publicDir)
       })
     },
     'content:file:afterParse'({ file, content }) {

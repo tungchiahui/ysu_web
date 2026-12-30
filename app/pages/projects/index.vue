@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { site } from '~/data/site'
-useHead({
+useShareHead({
+  description: '了解燕鹰战队的机器人研发项目。',
   title: `项目 | ${site.fullName}`
 })
 </script>

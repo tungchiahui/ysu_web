@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { site } from '~/data/site'
-useHead({
+useShareHead({
+  description: '联系燕鹰战队，咨询招新、校内外交流与企业合作。',
   title: `联系 | ${site.fullName}`
 })
 

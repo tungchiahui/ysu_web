@@ -6,7 +6,8 @@ import {
   robomasterYearRange
 } from '~/data/robomaster-achievements'
 
-useHead({
+useShareHead({
+  description: '查看燕鹰战队历年 RoboMaster 赛事成绩和获奖记录。',
   title: `成果 | ${site.fullName}`
 })
 

@@ -22,8 +22,12 @@ if (!page.value) {
 
 const { data: authorMembers } = await useArticleMembers()
 
-useHead(() => ({
-  title: `${page.value?.title || '新闻'} | ${site.shortName}`
+useShareHead(() => ({
+  title: `${article.value?.title || '新闻'} | ${site.shortName}`,
+  type: 'article',
+  description: article.value?.summary || article.value?.description,
+  image: article.value?.image,
+  visibility: article.value?.visibility
 }))
 
 const formatDate = (value: unknown) => {

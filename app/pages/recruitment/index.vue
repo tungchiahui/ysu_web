@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { site } from '~/data/site'
-useHead({
+useShareHead({
+  description: '了解燕鹰战队的招新方向、报名方式与面试流程。',
   title: `纳新 | ${site.fullName}`
 })
 

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { siteOrigin } from '../utils/share-preview.ts'
 import { articleDataKey } from '../utils/article-routes.ts'
 
 // Read the actual deployment directory, including when EO overrides Nitro's publicDir.
@@ -24,9 +25,9 @@ export async function validateArticleOutput(publicDir, articles) {
         errors.push(`${route} 缺少新闻详情`)
       }
       for (const [, href] of html.matchAll(/<a\s[^>]*?\bhref="([^"]+)"/gi)) {
-        const url = new URL(href, 'https://ysu.tungchiahui.cn' + route)
+        const url = new URL(href, siteOrigin + route)
         const target = url.pathname.replace(/\/$/, '')
-        if (url.hostname === 'ysu.tungchiahui.cn' && articleDataKey(target) && !routes.has(target)) {
+        if (url.origin === siteOrigin && articleDataKey(target) && !routes.has(target)) {
           errors.push(`${route} 引用了不存在的文章 ${target}`)
         }
       }

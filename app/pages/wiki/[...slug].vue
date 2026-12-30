@@ -29,7 +29,8 @@ interface WikiPage {
   docTitle?: string
   isWikiDoc?: boolean
   isWikiIndex?: boolean
-  body?: unknown
+  description?: string | null
+  body?: { toc?: { links?: { text: string }[] } }
   [key: string]: unknown
 }
 
@@ -125,13 +126,16 @@ const pageTitle = computed(() => {
   return currentChapter.value ? `${currentChapter.value} ${page.value.title}` : page.value.title
 })
 
-useHead(() => ({
-  title: `${pageTitle.value} | ${site.shortName} Wiki`,
-  meta: [
-    { name: 'description', content: page.value?.title || '' },
-    { property: 'og:title', content: pageTitle.value }
-  ]
-}))
+useShareHead(() => {
+  const item = article.value
+  const headings = item?.body?.toc?.links?.slice(0, 4).map(link => link.text).join('、')
+  return {
+    title: `${pageTitle.value} | ${site.shortName} Wiki`,
+    type: 'article',
+    visibility: item?.visibility,
+    description: item?.description || headings || `${site.shortName} Wiki · ${docTitle.value}`
+  }
+})
 
 const contentRoot = ref<HTMLElement | null>(null)
 const tocSidebar = ref<HTMLElement | null>(null)

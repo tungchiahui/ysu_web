@@ -2,7 +2,8 @@
 import { site } from '~/data/site'
 type NewsItem = Record<string, any>
 
-useHead({
+useShareHead({
+  description: '燕鹰战队的赛事进展、校内活动与新闻公告。',
   title: `新闻 | ${site.fullName}`
 })
 

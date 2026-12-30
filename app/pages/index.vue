@@ -2,7 +2,7 @@
 import { site } from '~/data/site'
 import { homePromoSlides } from '~/data/home-promos'
 
-useHead({ title: site.fullName })
+useShareHead({ title: site.fullName, image: '/images/team/team-cheer.jpg' })
 const heroVideo = ref<HTMLVideoElement | null>(null)
 const featureSections = site.homeFeatures
 let motionPreference: MediaQueryList | undefined

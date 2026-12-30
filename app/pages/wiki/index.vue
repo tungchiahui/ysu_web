@@ -7,7 +7,8 @@ interface WikiMetaItem {
   isWikiDoc?: boolean
 }
 
-useHead({
+useShareHead({
+  description: '燕鹰战队的机器人开发教程、环境配置指南与工程实践笔记。',
   title: `Wiki | ${site.fullName}`
 })
 
