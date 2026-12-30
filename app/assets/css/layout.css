@@ -1,3 +1,8 @@
+body.mobile-nav-open,
+body.wiki-drawer-open {
+  overflow: hidden;
+}
+
 .site-header {
   position: sticky;
   top: 0;

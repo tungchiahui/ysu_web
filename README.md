@@ -7,14 +7,14 @@ Nuxt 4 + Nuxt Content。网站程序与战队资料分仓维护。
 
 ## 本地开发与构建
 
-需要 Node.js 22.13 或以上版本。
+使用 Node.js 24，建议与 CI 和 EdgeOne 一致使用 24.18.0。从 Node.js 22 升级后重新运行 `npm ci`，以更新 SQLite 原生模块。
 
 ```sh
 npm ci
 npm run dev
 ```
 
-`dev`、`build`、`generate` 会先拉取内容；开发及生产构建先校验成员资料，生产构建再运行 Wiki 检查。本地生成的静态网站位于 `.output/public`，`dist` 是指向此目录的便捷链接。EO 的 Nuxt 适配器可能将实际输出目录改为 `.edgeone/assets`；Wiki 产物检查会读取 Nitro 最终的输出目录，不固定检查本地路径。
+`dev`、`build`、`generate` 会先拉取内容；开发及生产构建先校验成员资料，生产构建再运行 Wiki 检查。本地生成的静态网站位于 `.output/public`，`dist` 是指向此目录的便捷链接。EO 的 Nuxt 适配器可能将实际输出目录改为 `.edgeone/assets`；构建会在 Nitro 最终的输出目录核对 Wiki 和新闻页面、首屏内联数据、站内跳转数据与文章链接。
 
 ```sh
 npm run generate
@@ -57,7 +57,7 @@ GitHub Actions 自带的 `GITHUB_TOKEN` 通常只授权当前仓库，读取另�
 
 ## 部署到 EdgeOne Pages / Makers
 
-本项目采用静态生成，仓库根目录的 `edgeone.json` 已配置构建命令 `npm run generate`、安装命令 `npm ci`、输出目录 `.output/public` 和 Node.js `22.17.1`。
+本项目采用静态生成，仓库根目录的 `edgeone.json` 已配置构建命令 `npm run generate`、安装命令 `npm ci`、输出目录 `.output/public` 和 Node.js `24.18.0`。
 
 在控制台导入 `tungchiahui/ysu_web`，生产分支选 `main`，根目录 `./`，框架预设选其他（Other），按静态网站部署。界面中的构建、安装和输出目录与上述配置保持一致。Node 版本由仓库配置指定，无需再设置环境变量。
 

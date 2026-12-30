@@ -25,7 +25,7 @@ const themeButton = ref<HTMLButtonElement | null>(null)
 const closeMenuOnResize = () => {
   if (window.innerWidth > (props.refined ? 1100 : 920)) closeMobileNav()
 }
-let previousOverflow = ''
+useHead(() => ({ bodyAttrs: { class: { 'mobile-nav-open': showMobileNav.value } } }))
 const onMenuKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Tab' && showMobileNav.value) {
     const controls = [...(menuNav.value?.querySelectorAll<HTMLAnchorElement>('a[href]') || []), themeButton.value, menuButton.value].filter((item) => item !== null)
@@ -42,10 +42,8 @@ const onMenuKeydown = (event: KeyboardEvent) => {
 watch(showMobileNav, open => {
   if (!import.meta.client) return
   if (open) {
-    previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     void nextTick(() => menuNav.value?.querySelector<HTMLAnchorElement>('a[href]')?.focus())
-  } else document.body.style.overflow = previousOverflow
+  }
 })
 
 const isActive = (to: string) => {
@@ -93,7 +91,22 @@ watch(() => route.fullPath, () => {
   closeMobileNav()
 })
 
+// Keep native links reachable even if the application bundle is slow or unavailable.
+onPrehydrate(() => {
+  const button = document.querySelector<HTMLButtonElement>('.nav-toggle')
+  const menu = document.getElementById('site-navigation')
+  if (!button || !menu) return
+  button.onclick = () => {
+    button.setAttribute('aria-expanded', String(menu.toggleAttribute('data-early-open')))
+  }
+})
+
 onMounted(() => {
+  if (menuButton.value) menuButton.value.onclick = null
+  if (menuNav.value?.hasAttribute('data-early-open')) {
+    showMobileNav.value = true
+    menuNav.value.removeAttribute('data-early-open')
+  }
   document.addEventListener('keydown', onMenuKeydown)
   window.addEventListener('resize', closeMenuOnResize, { passive: true })
   const storedTheme = localStorage.getItem('ysu-theme')
@@ -102,7 +115,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onMenuKeydown)
   window.removeEventListener('resize', closeMenuOnResize)
-  if (showMobileNav.value) document.body.style.overflow = previousOverflow
 })
 </script>
 
@@ -139,6 +151,7 @@ onBeforeUnmount(() => {
           :class="{ active: isActive(item.to) }"
           :aria-current="isActive(item.to) ? 'page' : undefined"
           :to="item.to"
+          no-prefetch
           @click="closeMobileNav"
         >
           {{ item.label }}

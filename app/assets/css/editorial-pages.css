@@ -56,13 +56,6 @@
 .editorial-shell .page-hero:has(+ .news-detail) h1 { font-size: clamp(30px, 3.6vw, 44px); }
 .editorial-shell .news-detail { max-width: 860px; margin: 28px auto 80px; gap: 28px; }
 .editorial-shell .news-detail-meta { gap: 20px; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
-.editorial-shell .news-detail-meta span { border: 0; border-radius: 0; padding: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 400; }
-.editorial-shell .content-prose { font-size: 16px; line-height: 1.9; }
-.editorial-shell .content-prose h2 { margin-top: 28px; border: 0; padding: 0; font-size: 26px; font-weight: 600; }
-.editorial-shell .content-prose h3 { font-size: 22px; font-weight: 600; }
-.editorial-shell .content-prose strong { color: var(--ink); font-weight: 650; }
-.editorial-shell .content-prose img { border: 0; border-radius: 3px; background: transparent; box-shadow: none; }
-.editorial-shell .content-prose a { color: var(--editorial-accent); text-decoration: underline; text-underline-offset: 4px; }
 .editorial-shell :where(.recruitment-intro, .contact-overview) { margin: 24px auto 0; gap: 48px; }
 .editorial-shell :where(.join-copy h2, .contact-lead h2, .expectation-panel h2) { font-size: 30px; font-weight: 600; line-height: 1.45; }
 .editorial-shell :where(.join-copy p:not(.eyebrow), .contact-lead p:not(.eyebrow)) { font-size: 16px; line-height: 1.9; }
@@ -136,14 +129,14 @@
 .editorial-shell :where(.doc-nav-link.is-active, .toc-link.is-active) { font-weight: 600; }
 .editorial-shell .toc-link.is-active { box-shadow: none; }
 .editorial-shell .wiki-breadcrumb { font-size: 13px; font-weight: 400; }
-.editorial-shell .wiki-content-body { font-size: 16px; line-height: 1.85; }
-.editorial-shell .wiki-content-body :where(h2, h3, h4) { font-weight: 600; }
-.editorial-shell .wiki-content-body h2 { font-size: 26px; }
-.editorial-shell .wiki-content-body h3 { font-size: 22px; }
-.editorial-shell .wiki-content-body .heading-number { font-weight: 600; }
-.editorial-shell .wiki-content-body blockquote { border-left-width: 1px; border-radius: 0; color: var(--ink-soft); }
-.editorial-shell .wiki-content-body :where(img, pre, .table-scroll) { border-radius: 3px; }
-.editorial-shell .wiki-content-body a { font-weight: 500; }
+.editorial-shell .article-body { font-size: 16px; line-height: 1.85; }
+.editorial-shell .article-body :where(h2, h3, h4) { font-weight: 600; }
+.editorial-shell .article-body h2 { font-size: 26px; }
+.editorial-shell .article-body h3 { font-size: 22px; }
+.editorial-shell .article-body .heading-number { font-weight: 600; }
+.editorial-shell .article-body blockquote { border-left-width: 1px; border-radius: 0; color: var(--ink-soft); }
+.editorial-shell .article-body :where(img, .article-code, .table-scroll) { border-radius: 3px; }
+.editorial-shell .article-body a { font-weight: 500; }
 .editorial-shell .code-language { font-size: 13px; font-weight: 500; }
 .editorial-shell .code-copy-btn { min-height: 36px; border-radius: 3px; padding: 6px 12px; font-size: 13px; font-weight: 500; }
 .editorial-shell .page-nav-link { border-radius: 3px; background: transparent; }

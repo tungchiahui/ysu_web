@@ -8,9 +8,7 @@ const name = String(route.params.name || '')
 const { data: pages } = await useAsyncData('wiki:author-pages', () =>
   queryCollection('wiki').select('path', 'title', 'authors', 'docRoot', 'docTitle', 'isWikiIndex').all()
 )
-const { data: members } = await useAsyncData('wiki:author-members', () =>
-  queryCollection('members').select('name', 'image').all()
-)
+const { data: members } = await useArticleMembers()
 const articles = computed(() => wikiPagesByAuthor(pages.value || [], name))
 const profile = computed(() => wikiAuthorProfiles([name], members.value, site.logo)[0])
 

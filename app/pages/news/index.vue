@@ -7,8 +7,10 @@ useHead({
 })
 
 const { data: rawNews } = await useAsyncData<NewsItem[]>('news:list', () =>
-  queryCollection('news').all() as Promise<NewsItem[]>
+  queryCollection('news').select('path', 'date', 'image', 'authors', 'title', 'visibility', 'summary', 'description').all() as Promise<NewsItem[]>
 )
+
+const { data: authorMembers } = await useArticleMembers()
 
 const newsList = computed(() =>
   [...(rawNews.value ?? [])].sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')))
@@ -60,8 +62,10 @@ const stats = computed(() => [
               <img :src="item.image" :alt="item.title" loading="lazy">
             </span>
             <span class="news-card-copy">
-              <span class="news-date">{{ formatDate(item.date) }}</span>
-              <span v-if="item.authors?.length" class="news-date">{{ item.authors.join('、') }}</span>
+              <span class="news-date">
+                <time :datetime="item.date">{{ formatDate(item.date) }}</time>
+                <ArticleAuthors :names="item.authors" :members="authorMembers" compact />
+              </span>
               <h3>{{ item.title }}</h3>
               <ArticleVisibilityBadge v-if="item.visibility === 'private'" />
               <span v-else class="news-card-summary">{{ item.summary || item.description || '查看完整新闻内容。' }}</span>

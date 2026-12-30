@@ -35,3 +35,33 @@ test('使用指定产物目录检查，保留 EO 缺失或空白页面的失败�
     await fs.rm(root, { recursive: true, force: true })
   }
 })
+
+test('新闻与 Wiki 必须可直达、可站内跳转，兼容含查询参数和锚点的链接', async () => {
+  const { validateArticleOutput } = await import('../scripts/article-output-check.mjs')
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ysu-article-output-'))
+  const routes = ['/news/2026-12-30-test', '/wiki/lesson']
+  const keys = ['news:list', 'wiki-list-meta', 'news:2026-12-30-test', 'wiki-page-/wiki/lesson']
+  try {
+    for (const [index, route] of ['/news', '/wiki', ...routes].entries()) {
+      const data = JSON.stringify([{ data: 1 }, ['ShallowReactive', 2], { [keys[index]]: 3 }, {}])
+      const page = `<article class="news-detail"><a href="/wiki/lesson/?a=1#heading">教程</a></article><script id="__NUXT_DATA__">${data}</script>`
+      const dir = path.join(root, route)
+      await fs.mkdir(dir, { recursive: true })
+      await fs.writeFile(path.join(dir, 'index.html'), page)
+      await fs.writeFile(path.join(dir, '_payload.json'), data)
+    }
+    await validateArticleOutput(root, routes)
+    await assert.rejects(validateArticleOutput(root, [...routes, routes[0]]), /文章地址重复/)
+    const news = path.join(root, routes[0], 'index.html')
+    await fs.appendFile(news, '<a href="https://ysu.tungchiahui.cn/wiki/deleted">失效链接</a>')
+    await assert.rejects(validateArticleOutput(root, routes), /引用了不存在的文章/)
+    await fs.writeFile(news, '<article class="news-detail"></article>')
+    await assert.rejects(validateArticleOutput(root, routes), /缺少首屏数据/)
+    await fs.writeFile(path.join(root, routes[1], '_payload.json'), '[]')
+    await assert.rejects(validateArticleOutput(root, routes), /缺少跳转数据/)
+    await fs.unlink(news)
+    await assert.rejects(validateArticleOutput(root, routes), /ENOENT/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})

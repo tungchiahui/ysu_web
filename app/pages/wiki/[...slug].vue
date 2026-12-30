@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { site } from '~/data/site'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import mediumZoom from 'medium-zoom'
 import { createWikiAnchorScroller } from '~/utils/wiki-anchor-scroll'
 import { getActiveWikiHeadingId, getWikiTocScrollTop } from '~/utils/wiki-toc-scroll'
 import { compareWikiChapters, numberWikiChapters } from '~~/utils/wiki-chapters'
-import { resolveWikiAuthors, wikiAuthorProfiles } from '~~/utils/wiki-authors.mjs'
+import { resolveWikiAuthors } from '~~/utils/wiki-authors.mjs'
 
 interface TocDisplayLink {
   id: string
@@ -37,13 +36,14 @@ interface WikiPage {
 const route = useRoute()
 const cleanPath = computed(() => route.path.replace(/\/$/, '') || '/')
 
-const { data: article, pending } = await useAsyncData<WikiPage | null>(
+const { data: article, pending, error } = await useAsyncData<WikiPage | null>(
   computed(() => `wiki-page-${cleanPath.value}`),
   () => queryCollection('wiki').path(cleanPath.value).first() as Promise<WikiPage | null>,
   { watch: [cleanPath] }
 )
 const { page, locked, unlock } = useProtectedArticle(article)
 
+if (error.value) throw error.value
 if (!pending.value && !page.value) {
   throw createError({
     statusCode: 404,
@@ -87,10 +87,7 @@ const { data: docItems } = await useAsyncData<WikiPage[]>(
 
 const docIndex = computed(() => docItems.value?.find((item) => item.isWikiIndex && normalizePath(item.path) === normalizePath(page.value?.docRoot || '')) || null)
 const pageAuthors = computed(() => resolveWikiAuthors(page.value, docIndex.value))
-const { data: authorMembers } = await useAsyncData('wiki:author-members', () =>
-  queryCollection('members').select('name', 'image').all()
-)
-const pageAuthorProfiles = computed(() => wikiAuthorProfiles(pageAuthors.value, authorMembers.value, site.logo))
+const { data: authorMembers } = await useArticleMembers()
 const chapterItems = computed(() =>
   numberWikiChapters((docItems.value || []).filter((item) => !item.isWikiIndex))
     .sort(compareWikiChapters)
@@ -151,14 +148,13 @@ let anchorHighlight: Animation | null = null
 const imageLoadCleanupFns: Array<() => void> = []
 let headingScrollOffset = defaultHeadingScrollOffset
 let headingElements: HTMLElement[] = []
-let zoomInstance: ReturnType<typeof mediumZoom> | null = null
 let viewportSyncFrame: number | null = null
 let contentResizeObserver: ResizeObserver | null = null
 
 const hasMobileDrawer = computed(() => showDocNav.value || showToc.value)
 
 const syncHeadingScrollOffset = () => {
-  const heading = document.querySelector('.wiki-content-body h2, .wiki-content-body h3, .wiki-content-body h4, .wiki-content-body h5, .wiki-content-body h6') as HTMLElement | null
+  const heading = contentRoot.value?.querySelector<HTMLElement>('h2, h3, h4, h5, h6')
   const offset = heading
     ? Number.parseFloat(window.getComputedStyle(heading).scrollMarginTop)
     : NaN
@@ -291,79 +287,6 @@ const applyHeadingDecorations = () => {
   })
 }
 
-const enhanceCodeBlocks = () => {
-  const codeBlocks = document.querySelectorAll('.wiki-content-body pre') as NodeListOf<HTMLElement>
-
-  codeBlocks.forEach((block) => {
-    if (block.querySelector('.code-toolbar')) return
-
-    const code = block.querySelector('code')
-    const classes = [
-      ...Array.from(block.classList),
-      ...(code ? Array.from(code.classList) : [])
-    ]
-    const langClass = classes.find((className) => className.startsWith('language-'))
-    const language = langClass ? langClass.replace('language-', '').toUpperCase() : 'CODE'
-
-    const toolbar = document.createElement('div')
-    toolbar.className = 'code-toolbar'
-
-    const langLabel = document.createElement('span')
-    langLabel.className = 'code-language'
-    langLabel.textContent = language
-    toolbar.appendChild(langLabel)
-
-    const copyButton = document.createElement('button')
-    copyButton.className = 'code-copy-btn'
-    copyButton.type = 'button'
-    copyButton.textContent = '复制'
-
-    copyButton.addEventListener('click', async () => {
-      const text = code?.textContent || ''
-
-      try {
-        await navigator.clipboard.writeText(text)
-        copyButton.textContent = '已复制'
-        copyButton.classList.add('copied')
-        setTimeout(() => {
-          copyButton.textContent = '复制'
-          copyButton.classList.remove('copied')
-        }, 1800)
-      } catch (error) {
-        console.error('复制失败:', error)
-      }
-    })
-
-    toolbar.appendChild(copyButton)
-    block.insertBefore(toolbar, block.firstChild)
-  })
-}
-
-const enhanceTables = () => {
-  const tables = document.querySelectorAll('.wiki-content-body table') as NodeListOf<HTMLTableElement>
-
-  tables.forEach((table) => {
-    if (table.parentElement?.classList.contains('table-scroll')) return
-
-    const wrapper = document.createElement('div')
-    wrapper.className = 'table-scroll'
-    table.parentNode?.insertBefore(wrapper, table)
-    wrapper.appendChild(table)
-  })
-}
-
-const initImageZoom = () => {
-  if (zoomInstance) {
-    zoomInstance.detach()
-  }
-
-  zoomInstance = mediumZoom('.wiki-content-body img', {
-    margin: 24,
-    background: 'rgba(0, 0, 0, 0.8)',
-    scrollOffset: 0
-  })
-}
-
 const getHeadingTargetTop = (id: string) => {
   const element = document.getElementById(id)
   if (!element) return null
@@ -483,8 +406,7 @@ const cancelPendingAnchorScroll = () => {
 const setupImageLoadReflowSync = () => {
   clearImageLoadListeners()
 
-  const images = document.querySelectorAll('.wiki-content-body img') as NodeListOf<HTMLImageElement>
-  images.forEach((image) => {
+  contentRoot.value?.querySelectorAll('img').forEach((image) => {
     if (image.complete) return
 
     const handleImageSettled = () => {
@@ -507,7 +429,7 @@ const setupContentResizeSync = () => {
   contentResizeObserver?.disconnect()
   contentResizeObserver = null
 
-  const content = document.querySelector('.wiki-content-body')
+  const content = contentRoot.value
   if (!content) return
 
   contentResizeObserver = new ResizeObserver(() => {
@@ -525,9 +447,6 @@ const enhanceContent = () => {
   clearImageLoadListeners()
   syncHeadingScrollOffset()
   buildTocFromDom()
-  enhanceCodeBlocks()
-  enhanceTables()
-  initImageZoom()
   applyHeadingDecorations()
   setupImageLoadReflowSync()
   setupContentResizeSync()
@@ -557,6 +476,7 @@ const handleWindowScroll = () => {
 }
 
 const handleWindowResize = () => {
+  if (window.innerWidth > 860) closeDrawers()
   syncHeadingScrollOffset()
   syncActiveToc()
   scheduleViewportSync()
@@ -565,23 +485,16 @@ const handleWindowResize = () => {
   }
 }
 
-watch(hasMobileDrawer, (isOpen) => {
-  if (import.meta.client) {
-    document.body.style.overflow = isOpen ? 'hidden' : ''
-    document.body.classList.toggle('wiki-drawer-open', isOpen)
-  }
-})
+useHead(() => ({ bodyAttrs: { class: { 'wiki-drawer-open': hasMobileDrawer.value } } }))
 
-let initializedContent: HTMLElement | null = null
-useWikiContentReady(contentRoot, () => {
+const onArticleReady = (element: HTMLElement) => {
   const restoreAnchor = pendingAnchorId.value
-  const firstRender = initializedContent !== contentRoot.value
-  initializedContent = contentRoot.value
-  if (firstRender) initialHashHandled = false
+  if (contentRoot.value !== element) initialHashHandled = false
+  contentRoot.value = element
   enhanceContent()
   if (restoreAnchor) navigateToHeading(restoreAnchor, 'auto')
   else if (!initialHashHandled) scrollToCurrentHash('auto')
-})
+}
 
 watch(() => route.hash, (hash) => {
   if (!import.meta.client) return
@@ -597,6 +510,9 @@ watch(() => route.hash, (hash) => {
 })
 
 watch(cleanPath, () => {
+  closeDrawers()
+  tocLinks.value = []
+  headingElements = []
   cancelPendingAnchorScroll()
   initialHashHandled = false
 })
@@ -641,12 +557,6 @@ onUnmounted(() => {
   clearImageLoadListeners()
   contentResizeObserver?.disconnect()
   contentResizeObserver = null
-  document.body.style.overflow = ''
-  document.body.classList.remove('wiki-drawer-open')
-
-  if (zoomInstance) {
-    zoomInstance.detach()
-  }
 })
 
 function normalizePath(path: string) {
@@ -679,11 +589,11 @@ function normalizePath(path: string) {
         :class="{ 'is-open': showDocNav }"
       >
         <div class="sidebar-header">
-          <NuxtLink to="/wiki" class="sidebar-back">Wiki</NuxtLink>
+          <NuxtLink to="/wiki" class="sidebar-back" @click="closeDrawers">Wiki</NuxtLink>
           <button class="sidebar-close" type="button" @click="closeDrawers">关闭</button>
         </div>
 
-        <NuxtLink :to="docIndex?.path || page.docRoot || '/wiki'" class="doc-title-link">
+        <NuxtLink :to="docIndex?.path || page.docRoot || '/wiki'" class="doc-title-link" @click="closeDrawers">
           {{ docTitle }}
         </NuxtLink>
 
@@ -738,19 +648,11 @@ function normalizePath(path: string) {
               第 {{ currentChapter }} 节
             </div>
             <h1>{{ page.title }}</h1>
-            <div v-if="pageAuthorProfiles.length" class="wiki-authors" aria-label="文章作者">
-              <span class="wiki-authors-label">作者：</span>
-              <NuxtLink v-for="author in pageAuthorProfiles" :key="author.name" class="wiki-author" :to="author.href" :aria-label="`查看作者 ${author.name} 的资料`">
-                <img :src="author.image" alt="" width="32" height="32" loading="lazy">
-                <span>{{ author.name }}</span>
-              </NuxtLink>
-            </div>
+            <ArticleAuthors :names="pageAuthors" :members="authorMembers" wiki />
           </header>
 
           <ProtectedArticleGate v-if="locked" :key="page.stem" :article="page.stem || ''" @unlock="unlock" />
-          <div v-else ref="contentRoot" class="wiki-content-body" @click.capture="handleContentAnchorClick">
-            <ContentRenderer :value="page" />
-          </div>
+          <ArticleBody v-else :key="page.stem" class="wiki-content-body" :page="page" @ready="onArticleReady" @click.capture="handleContentAnchorClick" />
 
           <footer v-if="previousPage || nextPage" class="wiki-page-navigation">
             <NuxtLink v-if="previousPage" :to="previousPage.path" class="page-nav-link page-nav-prev">

@@ -4,6 +4,7 @@ import { getWikiContentMeta } from './utils/wiki-content-meta'
 import site from './.content-data/site.json'
 import remarkWikiLinks from './utils/remark-wiki-links'
 import { parse } from 'yaml'
+import { validateArticleOutput } from './scripts/article-output-check.mjs'
 import { validateWikiOutput } from './scripts/wiki-output-check.mjs'
 import { getNewsContentMeta } from './utils/news-content-meta.mjs'
 
@@ -23,16 +24,24 @@ const memberRoutes = existsSync('content/members')
     .map((file) => `/team/${basename(file, '.md')}`)
   : []
 
-const authorRoutes = existsSync('content/wiki')
-  ? [...new Set(getMarkdownFiles('content/wiki').flatMap((file) => {
-    const frontmatter = readFileSync(file, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
-    const authors = frontmatter ? parse(frontmatter[1])?.authors : []
-    return Array.isArray(authors) ? authors.map(name => String(name).trim()).filter(Boolean) : []
-  }))].map(name => `/authors/${encodeURIComponent(name)}`)
-  : []
+const wikiFiles = existsSync('content/wiki') ? getMarkdownFiles('content/wiki') : []
+const articleRoutes = [
+  ...wikiFiles.map(file => getWikiContentMeta(file.replace(/\\/g, '/').slice('content/'.length, -3))!.path),
+  ...(existsSync('content/news') ? getMarkdownFiles('content/news').map(file => `/news/${basename(file, '.md')}`) : [])
+]
+
+const authorRoutes = [...new Set(wikiFiles.flatMap((file) => {
+  const frontmatter = readFileSync(file, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
+  const authors = frontmatter ? parse(frontmatter[1])?.authors : []
+  return Array.isArray(authors) ? authors.map(name => String(name).trim()).filter(Boolean) : []
+}))].map(name => `/authors/${encodeURIComponent(name)}`)
 
 export default defineNuxtConfig({
   modules: ['@nuxt/content'],
+  experimental: {
+    payloadExtraction: 'client',
+    defaults: { nuxtLink: { prefetchOn: { visibility: false, interaction: true } } }
+  },
   compatibilityDate: '2026-05-12',
   css: ['~/assets/css/main.css'],
   content: {
@@ -105,6 +114,7 @@ export default defineNuxtConfig({
       // EO 的 Nuxt 适配器会重写 publicDir，必须检查本次构建真正的输出目录。
       nitro.hooks.hook('compiled', async () => {
         await validateWikiOutput(nitro.options.output.publicDir, nitro.options.rootDir)
+        await validateArticleOutput(nitro.options.output.publicDir, articleRoutes)
       })
     },
     'content:file:afterParse'({ file, content }) {
@@ -169,7 +179,7 @@ export default defineNuxtConfig({
       // 限制预渲染并发，避免大量内容查询同时进行时出现空白产物。
       concurrency: 4,
       crawlLinks: true,
-      routes: ['/', '/research', '/team', '/dashboard', '/news', '/wiki', '/recruitment', '/contact', ...memberRoutes, ...authorRoutes]
+      routes: ['/', '/research', '/team', '/dashboard', '/news', '/wiki', '/recruitment', '/contact', ...memberRoutes, ...authorRoutes, ...articleRoutes]
     }
   }
 })

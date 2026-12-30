@@ -159,7 +159,7 @@
       visibility 0s linear 0.16s;
   }
 
-  .site-nav.is-open {
+  .site-nav:is(.is-open, [data-early-open]) {
     opacity: 1;
     pointer-events: auto;
     transform: translateY(0) scale(1);
